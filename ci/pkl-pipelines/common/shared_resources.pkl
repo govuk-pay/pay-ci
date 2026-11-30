@@ -78,6 +78,12 @@ function payECRResourceWithVariant(
   }
 }
 
+function payECRResourceWithRegion(region: String): Mixin<Pipeline.Resource> = new {
+  source {
+    ["aws_region"] = region
+  }
+}
+
 slackNotificationResource = new Pipeline.Resource {
   name = "slack-notification"
   type = "slack-notification"

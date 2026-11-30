@@ -49,6 +49,18 @@ resources = new {
       "pay_aws_prod_account_id",
       "release",
     )
+    shared_resources.payECRResourceWithVariant(
+      "\(app.name)-ecr-registry-eu-central",
+      app.getECRRepo(),
+      "pay_aws_test_account_id",
+      "release",
+    ) |> shared_resources.payECRResourceWithRegion("eu-central-1")
+    shared_resources.payECRResourceWithVariant(
+      "\(app.name)-ecr-registry-eu-west",
+      app.getECRRepo(),
+      "pay_aws_test_account_id",
+      "release",
+    )
   }
 
   new shared_resources_for_lock_pools.LockPoolResource { pool = "smoke-test-production" }
@@ -271,8 +283,7 @@ local function getJobToRetagImageForNextEnv(app): Job = new {
           new GetStep {
             get = "\(app.name)-ecr-registry-prod"
             params {
-              ["skip_download"] = true
-              ["format"] = "oci"
+              ["format"] = "oci-layout"
             }
             trigger = true
             when (app.name != "adot") {
@@ -330,7 +341,11 @@ local function getJobToRetagImageForNextEnv(app): Job = new {
     }
 
     loadVarWithJsonFormat("retag-role", "assume-retag-role/assume-role.json")
-    copyImagesToEUWest(app)
+    ...shared_resources.copyMultiarchImageToOtherAccount(
+      "\(app.name)-ecr-registry-eu-central",
+      "\(app.name)-ecr-registry-eu-west",
+      "\(app.name)-ecr-registry-prod/tag",
+    )
 
     new shared_resources_for_multi_arch_builds.RetagMultiArchImageInECR {
       repo = app.getECRRepo()
@@ -386,8 +401,7 @@ local function getJobToRetagImageForDBMigrations(app): Job = new {
             )
           ) {
             params {
-              ["skip_download"] = true
-              ["format"] = "oci"
+              ["format"] = "oci-layout"
             }
           }
           getStep("pay-ci", false)
@@ -423,7 +437,11 @@ local function getJobToRetagImageForDBMigrations(app): Job = new {
       }
     }
     loadVarWithJsonFormat("retag-role", "assume-retag-role/assume-role.json")
-    copyImagesToEUWest(app)
+    ...shared_resources.copyMultiarchImageToOtherAccount(
+      "\(app.name)-ecr-registry-eu-central",
+      "\(app.name)-ecr-registry-eu-west",
+      "\(app.name)-ecr-registry-prod/tag",
+    )
     new shared_resources_for_multi_arch_builds.RetagMultiArchImageInECR {
       repo = app.getECRRepo()
       sourceTag = "((.:release-number))-candidate"
@@ -716,26 +734,6 @@ local function assumeRetagRole(): TaskStep = new TaskStep {
   params {
     ["AWS_ROLE_ARN"] = "arn:aws:iam::((pay_aws_test_account_id)):role/concourse"
     ["AWS_ROLE_SESSION_NAME"] = "retag-ecr-image-as-perf"
-  }
-}
-
-local function copyImagesToEUWest(app: PayApp): TaskStep = new TaskStep {
-  task = "copy-images-to-eu-west"
-  file = "pay-ci/ci/tasks/copy-multiarch-image-to-other-account.yml"
-  privileged = true
-  params {
-    ["ECR_REPO_NAME"] = app.getECRRepo()
-    ["RELEASE_NUMBER"] = "((.:release-number))"
-    ["SOURCE_ECR_REGISTRY"] = "((pay_aws_test_account_id)).dkr.ecr.eu-central-1.amazonaws.com"
-    ["DESTINATION_ECR_REGISTRY"] = "((pay_aws_test_account_id)).dkr.ecr.eu-west-1.amazonaws.com"
-    ["SOURCE_AWS_ACCESS_KEY_ID"] = "((.:retag-role.AWS_ACCESS_KEY_ID))"
-    ["SOURCE_AWS_SECRET_ACCESS_KEY"] = "((.:retag-role.AWS_SECRET_ACCESS_KEY))"
-    ["SOURCE_AWS_SESSION_TOKEN"] = "((.:retag-role.AWS_SESSION_TOKEN))"
-    ["SOURCE_REGION"] = "eu-central-1"
-    ["DESTINATION_AWS_ACCESS_KEY_ID"] = "((.:retag-role.AWS_ACCESS_KEY_ID))"
-    ["DESTINATION_AWS_SECRET_ACCESS_KEY"] = "((.:retag-role.AWS_SECRET_ACCESS_KEY))"
-    ["DESTINATION_AWS_SESSION_TOKEN"] = "((.:retag-role.AWS_SESSION_TOKEN))"
-    ["DESTINATION_REGION"] = "eu-west-1"
   }
 }
 
