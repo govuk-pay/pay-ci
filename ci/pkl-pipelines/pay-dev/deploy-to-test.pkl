@@ -740,8 +740,7 @@ local function getJobToPushImageToStaging(app): Job = new {
           new GetStep {
             get = "\(app.name)-ecr-registry-test"
             params {
-              ["skip_download"] = true
-              ["format"] = "oci"
+              ["format"] = "oci-layout"
             }
             trigger = true
             passed {
