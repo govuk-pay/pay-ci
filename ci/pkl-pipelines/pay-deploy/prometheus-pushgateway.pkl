@@ -82,7 +82,6 @@ jobs = new {
       }
       parseReleaseTag("adot", false)
       assumeCopyFromStagingEcrRole()
-      loadVar("release_number", "ecr-release-info/release-number")
       assumeWriteToDeployEcrRole()
       loadVarWithJsonFormat(
         "copy-from-staging-ecr-role",
@@ -95,7 +94,7 @@ jobs = new {
       shared_resources.copyFetchedMultiarchImageToOtherAccount(
         "adot-ecr-registry-staging",
         "adot-ecr-registry-deploy",
-        "((.:release_number))",
+        "adot-ecr-registry-staging/tag",
       )
     }
   }
