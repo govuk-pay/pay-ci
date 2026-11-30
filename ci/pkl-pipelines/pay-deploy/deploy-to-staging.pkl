@@ -46,6 +46,12 @@ resources = new {
       "pay_aws_staging_account_id",
       "release",
     )
+    shared_resources.payECRResourceWithVariant(
+      "\(app.name)-ecr-registry-prod",
+      app.getECRRepo(),
+      "pay_aws_prod_account_id",
+      "release",
+    )
   }
   shared_resources_for_slack_notifications.slackNotificationResource
   (shared_resources_for_annotations.grafanaAnnotationResource) {
@@ -272,8 +278,7 @@ local function getJobToPushToNextEnv(app): Job = new {
           new GetStep {
             get = "\(app.name)-ecr-registry-staging"
             params {
-              ["skip_download"] = true
-              ["format"] = "oci"
+              ["format"] = "oci-layout"
             }
             trigger = true
             when (app.name != "adot") {
@@ -345,7 +350,11 @@ local function getJobToPushToNextEnv(app): Job = new {
         }
       }
     }
-    copyImagesToProd(app)
+    shared_resources.copyFetchedMultiarchImageToOtherAccount(
+      "\(app.name)-ecr-registry-staging",
+      "\(app.name)-ecr-registry-prod",
+      "\(app.name)-ecr-registry-staging/tag",
+    )
   }
   on_success = shared_resources_for_metrics.paySendAppReleaseMetric(true, "staging-2")
   on_failure = shared_resources_for_metrics.paySendAppReleaseMetric(false, "staging-2")
@@ -647,24 +656,6 @@ local class AssumeRoleTask extends TaskStep {
     ["AWS_ROLE_ARN"] =
       "arn:aws:iam::((pay_aws_\(aws_account)_account_id)):role/concourse\(arn_suffix)"
     ["AWS_ROLE_SESSION_NAME"] = session_name
-  }
-}
-
-local function copyImagesToProd(app: PayApp): TaskStep = new TaskStep {
-  task = "copy-images-to-prod"
-  file = "pay-ci/ci/tasks/copy-multiarch-image-to-other-account.yml"
-  privileged = true
-  params {
-    ["ECR_REPO_NAME"] = app.getECRRepo()
-    ["RELEASE_NUMBER"] = "((.:release_number))"
-    ["SOURCE_ECR_REGISTRY"] = "((pay_aws_staging_account_id)).dkr.ecr.eu-west-1.amazonaws.com"
-    ["DESTINATION_ECR_REGISTRY"] = "((pay_aws_prod_account_id)).dkr.ecr.eu-west-1.amazonaws.com"
-    ["SOURCE_AWS_ACCESS_KEY_ID"] = "((.:copy-from-staging-ecr-role.AWS_ACCESS_KEY_ID))"
-    ["SOURCE_AWS_SECRET_ACCESS_KEY"] = "((.:copy-from-staging-ecr-role.AWS_SECRET_ACCESS_KEY))"
-    ["SOURCE_AWS_SESSION_TOKEN"] = "((.:copy-from-staging-ecr-role.AWS_SESSION_TOKEN))"
-    ["DESTINATION_AWS_ACCESS_KEY_ID"] = "((.:write-to-prod-ecr-role.AWS_ACCESS_KEY_ID))"
-    ["DESTINATION_AWS_SECRET_ACCESS_KEY"] = "((.:write-to-prod-ecr-role.AWS_SECRET_ACCESS_KEY))"
-    ["DESTINATION_AWS_SESSION_TOKEN"] = "((.:write-to-prod-ecr-role.AWS_SESSION_TOKEN))"
   }
 }
 
