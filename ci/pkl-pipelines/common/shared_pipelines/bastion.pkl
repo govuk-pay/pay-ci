@@ -170,7 +170,7 @@ local function push_bastion_image_to_account_job(
         steps = new Listing<Step> {
           new GetStep {
             get = "bastion-ecr-registry-\(bastion_env.account)"
-            params { ["skip_download"] = true }
+            params { ["format"] = "oci-layout" }
             trigger = true
             passed { "deploy-bastion-to-\(bastion_env.environment)" }
           }
