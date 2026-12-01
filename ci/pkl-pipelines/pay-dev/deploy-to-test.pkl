@@ -105,29 +105,26 @@ resources = new {
       }
     }
 
-    shared_resources.payECRResourceWithVariant(
-      "\(app.name)-ecr-registry-test",
-      app.getECRRepo(),
-      "pay_aws_test_account_id",
-      "release",
-    )
+    new shared_resources.PayECRResource {
+      name = "\(app.name)-ecr-registry-test"
+      repo = app.getECRRepo()
+      aws_account_id = "pay_aws_test_account_id"
+    }.withVariant("release")
 
-    shared_resources.payECRResourceWithVariant(
-      "\(app.name)-ecr-registry-staging",
-      app.getECRRepo(),
-      "pay_aws_staging_account_id",
-      "release",
-    )
+    new shared_resources.PayECRResource {
+      name = "\(app.name)-ecr-registry-staging"
+      repo = app.getECRRepo()
+      aws_account_id = "pay_aws_staging_account_id"
+    }.withVariant("release")
 
     when (
       getTestEnvConfig(app.name).run_e2e_tests || getTestEnvConfig(app.name).run_integration_tests
     ) {
-      shared_resources.payECRResourceWithVariant(
-        "\(app.name)-candidate",
-        app.getECRRepo(),
-        "pay_aws_test_account_id",
-        "candidate",
-      )
+      new shared_resources.PayECRResource {
+        name = "\(app.name)-candidate"
+        repo = app.getECRRepo()
+        aws_account_id = "pay_aws_test_account_id"
+      }.withVariant("candidate")
     }
   }
 

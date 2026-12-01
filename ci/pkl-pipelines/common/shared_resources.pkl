@@ -49,38 +49,36 @@ function payDockerHubResourceAsPayResource(
   }
 }
 
-function payECRResource(
-  resource_name: String,
-  repo: String,
-  aws_account_id: String,
-): Pipeline.Resource = payECRResourceWithVariant(resource_name, repo, aws_account_id, "")
+class PayECRResource extends Pipeline.Resource {
+  hidden region: String = "eu-west-1"
+  hidden aws_account_id: String
+  hidden aws_role_arn: String = "arn:aws:iam::((\(aws_account_id))):role/concourse"
+  hidden resource_name: String
+  hidden repo: String
 
-function payECRResourceWithVariant(
-  resource_name: String,
-  repo: String,
-  aws_account_id: String,
-  variant: String,
-): Pipeline.Resource = new {
   name = resource_name
   type = "registry-image"
   icon = "docker"
   source = new {
     ["repository"] = repo
-    when (variant != null && variant.length > 0) {
-      ["variant"] = variant
-    }
     ["aws_access_key_id"] = "((readonly_access_key_id))"
     ["aws_secret_access_key"] = "((readonly_secret_access_key))"
     ["aws_session_token"] = "((readonly_session_token))"
-    ["aws_role_arn"] = "arn:aws:iam::((\(aws_account_id))):role/concourse"
+    ["aws_role_arn"] = aws_role_arn
     ["aws_ecr_registry_id"] = "((\(aws_account_id)))"
-    ["aws_region"] = "eu-west-1"
-  }
-}
-
-function payECRResourceWithRegion(region: String): Mixin<Pipeline.Resource> = new {
-  source {
     ["aws_region"] = region
+  }
+
+  function withVariant(variant: String): PayECRResource = (this) {
+    source {
+      ["variant"] = variant
+    }
+  }
+
+  function withTag(tag_name: String): PayECRResource = (this) {
+    source {
+      ["tag"] = tag_name
+    }
   }
 }
 

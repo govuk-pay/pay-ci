@@ -40,18 +40,16 @@ resources = new {
   new shared_resources_for_lock_pools.LockPoolResource { pool = "smoke-test-staging" }
 
   for (app in allPayApplications) {
-    shared_resources.payECRResourceWithVariant(
-      "\(app.name)-ecr-registry-staging",
-      app.getECRRepo(),
-      "pay_aws_staging_account_id",
-      "release",
-    )
-    shared_resources.payECRResourceWithVariant(
-      "\(app.name)-ecr-registry-prod",
-      app.getECRRepo(),
-      "pay_aws_prod_account_id",
-      "release",
-    )
+    new shared_resources.PayECRResource {
+      name = "\(app.name)-ecr-registry-staging"
+      repo = app.getECRRepo()
+      aws_account_id = "pay_aws_staging_account_id"
+    }.withVariant("release")
+    new shared_resources.PayECRResource {
+      name = "\(app.name)-ecr-registry-prod"
+      repo = app.getECRRepo()
+      aws_account_id = "pay_aws_prod_account_id"
+    }.withVariant("release")
   }
   shared_resources_for_slack_notifications.slackNotificationResource
   (shared_resources_for_annotations.grafanaAnnotationResource) {

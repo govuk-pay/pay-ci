@@ -26,18 +26,18 @@ resources {
   }
 
   shared_resources.payCiGitHubResource
-  shared_resources.payECRResourceWithVariant(
-    "pact-broker-candidate",
-    "govukpay/pact-broker",
-    "pay_aws_test_account_id",
-    "candidate",
-  )
-  shared_resources.payECRResourceWithVariant(
-    "pact-broker-release",
-    "govukpay/pact-broker",
-    "pay_aws_deploy_account_id",
-    "release",
-  )
+
+  new shared_resources.PayECRResource {
+    name = "pact-broker-candidate"
+    repo = "govukpay/pact-broker"
+    aws_account_id = "pay_aws_test_account_id"
+  }.withVariant("candidate")
+  new shared_resources.PayECRResource {
+    name = "pact-broker-release"
+    repo = "govukpay/pact-broker"
+    aws_account_id = "pay_aws_deploy_account_id"
+    aws_role_arn = "arn:aws:iam::((pay_aws_deploy_account_id)):role/concourse_dev_worker_ecr_access"
+  }.withVariant("release")
   shared_resources.slackNotificationResource
 }
 

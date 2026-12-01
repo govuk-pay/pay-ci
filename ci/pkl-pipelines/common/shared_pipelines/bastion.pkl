@@ -42,20 +42,18 @@ resources {
   shared_resources.payInfraGitHubResource
   shared_slack.slackNotificationResource
   for (aws_account in aws_accounts) {
-    shared_resources.payECRResourceWithVariant(
-      "bastion-ecr-registry-\(aws_account)",
-      "govukpay/bastion",
-      "pay_aws_\(aws_account)_account_id",
-      "release",
-    )
+    new shared_resources.PayECRResource {
+      name = "bastion-ecr-registry-\(aws_account)"
+      repo = "govukpay/bastion"
+      aws_account_id = "pay_aws_\(aws_account)_account_id"
+    }.withVariant("release")
   }
   when (any_build_envs) {
-    shared_resources.payECRResourceWithVariant(
-      "bastion-candidate",
-      "govukpay/bastion",
-      "pay_aws_test_account_id",
-      "candidate",
-    )
+    new shared_resources.PayECRResource {
+      name = "bastion-candidate"
+      repo = "govukpay/bastion"
+      aws_account_id = "pay_aws_test_account_id"
+    }.withVariant("candidate")
     new PayResources.PayGitHubResource {
       name = "pay-cli-src"
       repoName = "pay-cli"

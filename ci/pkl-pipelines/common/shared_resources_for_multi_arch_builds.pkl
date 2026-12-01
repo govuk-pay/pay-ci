@@ -303,10 +303,9 @@ class MultiArchBuildGithubSourceResource extends PayResources.PayGitHubResource 
 }
 
 // I'd rather this be a class but that requires a giant refactor
-function multiArchCandidateECRRepoResource(image: ImageToMultiArchBuild): Pipeline.Resource =
-  shared_resources.payECRResourceWithVariant(
-    "\(image.name)-candidate-ecr-registry-test",
-    "govukpay/\(image.name)",
-    "pay_aws_test_account_id",
-    "candidate",
-  )
+function multiArchCandidateECRRepoResource(image: ImageToMultiArchBuild) =
+  new shared_resources.PayECRResource {
+    name = "\(image.name)-candidate-ecr-registry-test"
+    repo = "govukpay/\(image.name)"
+    aws_account_id = "pay_aws_test_account_id"
+  }.withVariant("candidate")

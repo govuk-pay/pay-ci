@@ -19,27 +19,26 @@ resources = new {
     "master",
   )
   (
-    shared_resources.payECRResource(
-      "ecr-prometheus-pushgateway",
-      "pushgateway",
-      "pay_aws_deploy_account_id",
-    )
+    new shared_resources.PayECRResource {
+      name = "ecr-prometheus-pushgateway"
+      repo = "pushgateway"
+      aws_account_id = "pay_aws_deploy_account_id"
+    }
   ) {
     check_every = "never"
     source { ["tag"] = pushGatewayVersion }
   }
-  shared_resources.payECRResourceWithVariant(
-    "adot-ecr-registry-staging",
-    "govukpay/adot",
-    "pay_aws_staging_account_id",
-    "release",
-  )
-  shared_resources.payECRResourceWithVariant(
-    "adot-ecr-registry-deploy",
-    "govukpay/adot",
-    "pay_aws_deploy_account_id",
-    "release",
-  )
+  new shared_resources.PayECRResource {
+    name = "adot-ecr-registry-staging"
+    repo = "govukpay/adot"
+    aws_account_id = "pay_aws_staging_account_id"
+  }.withVariant("release")
+  new shared_resources.PayECRResource {
+    name = "adot-ecr-registry-deploy"
+    repo = "govukpay/adot"
+    aws_account_id = "pay_aws_deploy_account_id"
+  }.withVariant("release")
+
   shared_resources.payDockerHubResource(
     "prometheus-pushgateway-resource-dockerhub",
     "governmentdigitalservice/pay-prometheus-pushgateway-resource",
