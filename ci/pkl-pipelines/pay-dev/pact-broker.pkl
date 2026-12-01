@@ -32,6 +32,12 @@ resources {
     "pay_aws_test_account_id",
     "candidate",
   )
+  shared_resources.payECRResourceWithVariant(
+    "pact-broker-release",
+    "govukpay/pact-broker",
+    "pay_aws_deploy_account_id",
+    "release",
+  )
   shared_resources.slackNotificationResource
 }
 
@@ -98,7 +104,7 @@ jobs {
         get = "pact-broker-candidate"
         trigger = true
         params {
-          ["format"] = "oci"
+          ["format"] = "oci-layout"
         }
       }
       getParseReleaseTagStep()
@@ -158,24 +164,11 @@ jobs {
         format = "json"
       }
 
-      new TaskStep {
-        task = "copy-images-to-pact-broker-ecr-registry-deploy"
-        file = "pay-ci/ci/tasks/copy-multiarch-image-to-other-account.yml"
-        privileged = true
-        params = new {
-          ["DESTINATION_AWS_ACCESS_KEY_ID"] = "((.:write-to-deploy-role.AWS_ACCESS_KEY_ID))"
-          ["DESTINATION_AWS_SECRET_ACCESS_KEY"] = "((.:write-to-deploy-role.AWS_SECRET_ACCESS_KEY))"
-          ["DESTINATION_AWS_SESSION_TOKEN"] = "((.:write-to-deploy-role.AWS_SESSION_TOKEN))"
-          ["DESTINATION_ECR_REGISTRY"] =
-            "((pay_aws_deploy_account_id)).dkr.ecr.eu-west-1.amazonaws.com"
-          ["ECR_REPO_NAME"] = "govukpay/pact-broker"
-          ["RELEASE_NUMBER"] = "((.:release_number))"
-          ["SOURCE_AWS_ACCESS_KEY_ID"] = "((.:retag-role.AWS_ACCESS_KEY_ID))"
-          ["SOURCE_AWS_SECRET_ACCESS_KEY"] = "((.:retag-role.AWS_SECRET_ACCESS_KEY))"
-          ["SOURCE_AWS_SESSION_TOKEN"] = "((.:retag-role.AWS_SESSION_TOKEN))"
-          ["SOURCE_ECR_REGISTRY"] = "((pay_aws_test_account_id)).dkr.ecr.eu-west-1.amazonaws.com"
-        }
-      }
+      shared_resources.copyFetchedMultiarchImageToOtherAccount(
+        "pact-broker-candidate",
+        "pact-broker-release",
+        "parse-candidate-tag/release-tag",
+      )
     }
 
     on_failure =
