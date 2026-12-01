@@ -38,6 +38,9 @@ resources {
     "pay_aws_deploy_account_id",
     "release",
   )
+    |> shared_resources.payECRResourceWithRoleARN(
+      "arn:aws:iam::((pay_aws_deploy_account_id)):role/concourse_dev_worker_ecr_access",
+    )
   shared_resources.slackNotificationResource
 }
 

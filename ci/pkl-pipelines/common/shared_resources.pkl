@@ -84,6 +84,12 @@ function payECRResourceWithRegion(region: String): Mixin<Pipeline.Resource> = ne
   }
 }
 
+function payECRResourceWithRoleARN(aws_role_arn: String): Mixin<Pipeline.Resource> = new {
+  source {
+    ["aws_role_arn"] = aws_role_arn
+  }
+}
+
 slackNotificationResource = new Pipeline.Resource {
   name = "slack-notification"
   type = "slack-notification"
