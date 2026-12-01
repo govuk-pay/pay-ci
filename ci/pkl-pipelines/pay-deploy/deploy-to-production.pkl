@@ -43,24 +43,22 @@ resources = new {
   new PayResources.PayInfraGitHubResource {}
 
   for (app in allPayApplications) {
-    shared_resources.payECRResourceWithVariant(
-      "\(app.name)-ecr-registry-prod",
-      app.getECRRepo(),
-      "pay_aws_prod_account_id",
-      "release",
-    )
-    shared_resources.payECRResourceWithVariant(
-      "\(app.name)-ecr-registry-eu-central",
-      app.getECRRepo(),
-      "pay_aws_test_account_id",
-      "release",
-    ) |> shared_resources.payECRResourceWithRegion("eu-central-1")
-    shared_resources.payECRResourceWithVariant(
-      "\(app.name)-ecr-registry-eu-west",
-      app.getECRRepo(),
-      "pay_aws_test_account_id",
-      "release",
-    )
+    new shared_resources.PayECRResource {
+      name = "\(app.name)-ecr-registry-prod"
+      repo = app.getECRRepo()
+      aws_account_id = "pay_aws_prod_account_id"
+    }.withVariant("release")
+    new shared_resources.PayECRResource {
+      name = "\(app.name)-ecr-registry-eu-central"
+      repo = app.getECRRepo()
+      aws_account_id = "pay_aws_test_account_id"
+      region = "eu-central-1"
+    }.withVariant("release")
+    new shared_resources.PayECRResource {
+      name = "\(app.name)-ecr-registry-eu-west"
+      repo = app.getECRRepo()
+      aws_account_id = "pay_aws_test_account_id"
+    }.withVariant("release")
   }
 
   new shared_resources_for_lock_pools.LockPoolResource { pool = "smoke-test-production" }

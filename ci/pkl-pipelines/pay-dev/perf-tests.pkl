@@ -47,24 +47,23 @@ resources = new {
     }
   }
 
-  shared_resources.payECRResource(
-    "pull-request-builds-ecr",
-    "govukpay/pull-request-builds",
-    "pay_aws_test_account_id",
-  ) |> withTag("latest")
+  new shared_resources.PayECRResource {
+    name = "pull-request-builds-ecr"
+    repo = "govukpay/pull-request-builds"
+    aws_account_id = "pay_aws_test_account_id"
+  }.withTag("latest")
 
-  shared_resources.payECRResource(
-    "perf-tests-ecr-registry-test",
-    "govukpay/perftests",
-    "pay_aws_test_account_id",
-  ) |> withTag("latest")
+  new shared_resources.PayECRResource {
+    name = "perf-tests-ecr-registry-test"
+    repo = "govukpay/perftests"
+    aws_account_id = "pay_aws_test_account_id"
+  }.withTag("latest")
 
-  shared_resources.payECRResourceWithVariant(
-    "perf-tests-ecr-release",
-    "govukpay/perftests",
-    "pay_aws_test_account_id",
-    "release",
-  )
+  new shared_resources.PayECRResource {
+    name = "perf-tests-ecr-release"
+    repo = "govukpay/perftests"
+    aws_account_id = "pay_aws_test_account_id"
+  }.withVariant("release")
 
   shared_resources.payDockerHubResource(
     "perf-tests-dockerhub",
@@ -866,10 +865,6 @@ local function parseReleaseTag(gitRelease: String): TaskStep = new {
 
 local function withTagRegex(tag: String) = new Mixin {
   source { ["tag_regex"] = tag }
-}
-
-local function withTag(tag: String) = new Mixin {
-  source { ["tag"] = tag }
 }
 
 local standardSearchPaymentSimulationPerfTestJob: Job = runSearchPaymentSimulationPerfTest(false)

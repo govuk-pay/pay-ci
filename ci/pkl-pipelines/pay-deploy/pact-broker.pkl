@@ -21,12 +21,11 @@ resources {
   pipeline_self_update.PayPipelineSelfUpdateResource("pay-deploy/pact-broker.pkl", "master")
   shared_resources.payCiGitHubResource
   new PayResources.PayInfraGitHubResource {}
-  shared_resources.payECRResourceWithVariant(
-    "pact-broker-ecr-registry-deploy",
-    "govukpay/pact-broker",
-    "pay_aws_deploy_account_id",
-    "release",
-  )
+  new shared_resources.PayECRResource {
+    name = "pact-broker-ecr-registry-deploy"
+    repo = "govukpay/pact-broker"
+    aws_account_id = "pay_aws_deploy_account_id"
+  }.withVariant("release")
   shared_resources.slackNotificationResource
 }
 
