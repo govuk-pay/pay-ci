@@ -24,6 +24,8 @@ class BastionEnv {
 
 hidden any_build_envs = bastion_envs.toList().any((env) -> env.with_build)
 hidden aws_accounts = bastion_envs.toList().map((env) -> env.account).distinct.sort()
+hidden aws_push_to_accounts =
+  bastion_envs.toList().mapNonNull((env) -> env.push_to_account_after_deploy).distinct.sort()
 
 local bastion_image: shared_resources_for_multi_arch_builds.ImageToMultiArchBuild = new {
   name = "bastion"
@@ -46,6 +48,13 @@ resources {
       name = "bastion-ecr-registry-\(aws_account)"
       repo = "govukpay/bastion"
       aws_account_id = "pay_aws_\(aws_account)_account_id"
+    }.withVariant("release")
+  }
+  for (account_to_push_to in aws_push_to_accounts) {
+    new shared_resources.PayECRResource {
+      name = "bastion-push-to-ecr-registry-\(account_to_push_to)"
+      repo = "govukpay/bastion"
+      aws_account_id = "pay_aws_\(account_to_push_to)_account_id"
     }.withVariant("release")
   }
   when (any_build_envs) {
@@ -198,25 +207,11 @@ local function push_bastion_image_to_account_job(
       }
     }
 
-    new TaskStep {
-      task = "push-bastion-images-to-\(account_to_push_to)"
-      file = "pay-ci/ci/tasks/copy-multiarch-image-to-other-account.yml"
-      privileged = true
-      params {
-        ["ECR_REPO_NAME"] = "govukpay/bastion"
-        ["RELEASE_NUMBER"] = "((.:release_number))"
-        ["SOURCE_ECR_REGISTRY"] =
-          "((pay_aws_\(bastion_env.account)_account_id)).dkr.ecr.eu-west-1.amazonaws.com"
-        ["DESTINATION_ECR_REGISTRY"] =
-          "((pay_aws_\(account_to_push_to)_account_id)).dkr.ecr.eu-west-1.amazonaws.com"
-        ["SOURCE_AWS_ACCESS_KEY_ID"] = "((.:copy-from-role.AWS_ACCESS_KEY_ID))"
-        ["SOURCE_AWS_SECRET_ACCESS_KEY"] = "((.:copy-from-role.AWS_SECRET_ACCESS_KEY))"
-        ["SOURCE_AWS_SESSION_TOKEN"] = "((.:copy-from-role.AWS_SESSION_TOKEN))"
-        ["DESTINATION_AWS_ACCESS_KEY_ID"] = "((.:copy-to-role.AWS_ACCESS_KEY_ID))"
-        ["DESTINATION_AWS_SECRET_ACCESS_KEY"] = "((.:copy-to-role.AWS_SECRET_ACCESS_KEY))"
-        ["DESTINATION_AWS_SESSION_TOKEN"] = "((.:copy-to-role.AWS_SESSION_TOKEN))"
-      }
-    }
+    shared_resources.copyFetchedMultiarchImageToOtherAccount(
+      "bastion-ecr-registry-\(bastion_env.account)",
+      "bastion-push-to-ecr-registry-\(account_to_push_to)",
+      "bastion-ecr-registry-\(bastion_env.account)/tag",
+    )
   }
   on_failure =
     shared_slack.paySlackNotification(new shared_slack.SlackNotificationConfig {
