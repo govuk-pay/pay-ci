@@ -83,7 +83,6 @@ jobs {
             ["LABEL_release_name"] = "((.:release-name))"
             ["LABEL_release_sha"] = "((.:release-sha))"
             ["LABEL_build_date"] = "((.:date))"
-            ["BUILD_ARG_base_image"] = "paketobuildpacks/run-jammy-base:latest"
           }
           config {
             platform = "linux"
