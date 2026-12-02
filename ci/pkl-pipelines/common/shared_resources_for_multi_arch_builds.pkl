@@ -30,7 +30,7 @@ class MultiArchCandidateBuildJob extends Pipeline.Job {
     new Pipeline.InParallelStep {
       in_parallel = new Listing<Pipeline.Step> {
         shared_test.getPayCi
-        shared_test.getStep("\(image.name)-git-release", true, false)
+        shared_test.getStep("\(image.name)-git-release", true)
       }
     }
 
@@ -98,7 +98,8 @@ open class MultiArchEndToEndTest extends Pipeline.Job {
   plan {
     new Pipeline.InParallelStep {
       in_parallel = new Listing {
-        shared_test.getStep("\(image.name)-candidate-ecr-registry-test", true, true)
+        shared_test.getStep("\(image.name)-candidate-ecr-registry-test", true)
+          |> shared_test.withFormat("oci-layout")
         shared_test.getPayCi
       }
     }
@@ -164,26 +165,11 @@ open class MultiArchEndToEndTest extends Pipeline.Job {
         new RetagMultiArchImageInECR { repo = image.ecr_repo; newTag = "latest" }
         new RetagMultiArchImageInDockerhubAsLatestMaster { repo = image.dockerhub_repo }
         when (image.copy_release_to_deploy) {
-          new Pipeline.TaskStep {
-            task = "copy-images-to-\(image.name)-ecr-registry-deploy"
-            file = "pay-ci/ci/tasks/copy-multiarch-image-to-other-account.yml"
-            privileged = true
-            params = new {
-              ["DESTINATION_AWS_ACCESS_KEY_ID"] = "((.:write-to-deploy-role.AWS_ACCESS_KEY_ID))"
-              ["DESTINATION_AWS_SECRET_ACCESS_KEY"] =
-                "((.:write-to-deploy-role.AWS_SECRET_ACCESS_KEY))"
-              ["DESTINATION_AWS_SESSION_TOKEN"] = "((.:write-to-deploy-role.AWS_SESSION_TOKEN))"
-              ["DESTINATION_ECR_REGISTRY"] =
-                "((pay_aws_deploy_account_id)).dkr.ecr.eu-west-1.amazonaws.com"
-              ["ECR_REPO_NAME"] = image.ecr_repo
-              ["RELEASE_NUMBER"] = "((.:release_number))"
-              ["SOURCE_AWS_ACCESS_KEY_ID"] = "((.:retag-role.AWS_ACCESS_KEY_ID))"
-              ["SOURCE_AWS_SECRET_ACCESS_KEY"] = "((.:retag-role.AWS_SECRET_ACCESS_KEY))"
-              ["SOURCE_AWS_SESSION_TOKEN"] = "((.:retag-role.AWS_SESSION_TOKEN))"
-              ["SOURCE_ECR_REGISTRY"] =
-                "((pay_aws_test_account_id)).dkr.ecr.eu-west-1.amazonaws.com"
-            }
-          }
+          shared_resources.copyFetchedMultiarchImageToOtherAccount(
+            "\(image.name)-candidate-ecr-registry-test",
+            "\(image.name)-release-ecr-registry-deploy",
+            "parse-candidate-tag/release-tag",
+          )
         }
       }
     }
@@ -309,3 +295,11 @@ function multiArchCandidateECRRepoResource(image: ImageToMultiArchBuild) =
     repo = "govukpay/\(image.name)"
     aws_account_id = "pay_aws_test_account_id"
   }.withVariant("candidate")
+
+function multiArchReleaseECRRepoResource(image: ImageToMultiArchBuild): Pipeline.Resource =
+  new shared_resources.PayECRResource {
+    name = "\(image.name)-release-ecr-registry-deploy"
+    repo = "govukpay/\(image.name)"
+    aws_account_id = "pay_aws_deploy_account_id"
+    aws_role_arn = "arn:aws:iam::((pay_aws_deploy_account_id)):role/concourse_dev_worker_ecr_access"
+  }.withVariant("release")

@@ -14,16 +14,17 @@ function loadVarJson(variable: String, fileName: String): Pipeline.LoadVarStep =
   format = "json"
 }
 
-function getStep(resourceName: String, shouldTrigger: Boolean, isOci: Boolean): Pipeline.GetStep = new Pipeline
+function getStep(resourceName: String, shouldTrigger: Boolean): Pipeline.GetStep = new Pipeline
   .GetStep {
   get = resourceName
   when (shouldTrigger) {
     trigger = true
   }
-  when (isOci) {
-    params {
-      ["format"] = "oci"
-    }
+}
+
+function withFormat(format: String): Mixin<Pipeline.GetStep> = new {
+  params {
+    ["format"] = format
   }
 }
 

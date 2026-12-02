@@ -105,6 +105,9 @@ resources = new {
 
   for (image_to_build in images_to_multi_arch_build) {
     shared_resources_for_multi_arch_builds.multiArchCandidateECRRepoResource(image_to_build)
+    when (image_to_build.copy_release_to_deploy) {
+      shared_resources_for_multi_arch_builds.multiArchReleaseECRRepoResource(image_to_build)
+    }
   }
 
   for (image_to_copy in images_to_copy_from_dockerhub_to_ecr) {
@@ -164,7 +167,7 @@ jobs = new {
     plan {
       new InParallelStep {
         in_parallel = new Listing<Step> {
-          shared_test.getStep("endtoend-git-release", true, false)
+          shared_test.getStep("endtoend-git-release", true)
           shared_test.getPayCi
         }
       }
@@ -193,7 +196,7 @@ jobs = new {
     plan {
       new InParallelStep {
         in_parallel = new Listing<Step> {
-          shared_test.getStep("endtoend-zap-git-release", true, false)
+          shared_test.getStep("endtoend-zap-git-release", true)
           shared_test.getPayCi
         }
       }
@@ -376,7 +379,7 @@ local function putCandidateImage(putName: String): PutStep =
 local function copyImageToEcr(image: String, displayName: String): Job = new {
   name = "copy-\(image)"
   plan {
-    shared_test.getStep(image, true, true)
+    shared_test.getStep(image, true) |> shared_test.withFormat("oci")
     putStep("ecr-\(image)", "\(image)/image.tar", "", true)
   }
   on_failure =
