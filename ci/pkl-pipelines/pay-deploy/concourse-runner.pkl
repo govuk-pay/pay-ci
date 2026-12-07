@@ -43,80 +43,27 @@ resources = new {
 jobs = new {
   pipeline_self_update.PayPipelineSelfUpdateJob("pay-deploy/concourse-runner.pkl")
 
-  new {
+  new ConcourseBuildJob {
+    name = "build-and-push-concourse-runner"
+    isPr = false
+  }
+
+  new ConcourseBuildJob {
     name = "concourse-runner-pr"
-    plan {
-      new InParallelStep {
-        in_parallel = new Listing<Step> {
-          getStepWithTrigger("concourse-runner-pr", true)
-          getStep("pay-ci")
-        }
-      }
-      putPRTestStatus("concourse-runner-pr", "concourse-runner-tests", "pending")
-      shared_resources.generateDockerCredsConfigStep
-      new InParallelStep {
-        in_parallel = new Listing<Step> {
-          new TaskStep {
-            task = "build-concourse-runner"
-            privileged = true
-            output_mapping {
-              ["image"] = "concourse-runner-image"
-            }
-            params = new {
-              ["CONTEXT"] = "concourse-runner-pr/ci/docker/concourse-runner"
-              ["UNPACK_ROOTFS"] = "true"
-              ["DOCKER_CONFIG"] = "docker_creds"
-            }
-            config {
-              platform = "linux"
-              image_resource = new {
-                type = "registry-image"
-                source = new {
-                  ["repository"] = "concourse/oci-build-task"
-                }
-              }
-              inputs {
-                new {
-                  name = "concourse-runner-pr"
-                }
-              }
-              outputs {
-                new {
-                  name = "image"
-                }
-              }
-              run {
-                path = "build"
-              }
-            }
-          }
-        }
-      }
-      new InParallelStep {
-        in_parallel = new Listing<Step> {
-          new TestConcourseRunnerTask {
-            image = "concourse-runner-image"
-            task = "test-concourse-runner"
-          }
-        }
-      }
-      putPRTestStatus("concourse-runner-pr", "concourse-runner-tests", "success")
-    }
-    on_failure = putPRTestStatus("concourse-runner-pr", "concourse-runner-tests", "failure")
-    on_error = putPRTestStatus("concourse-runner-pr", "concourse-runner-tests", "failure")
+    isPr = true
   }
 }
 
-local function getStep(resource: String): GetStep = new {
+local const function getStep(resource: String): GetStep = new {
   get = resource
 }
 
-local function getStepWithTrigger(resource: String, _trigger: Boolean): GetStep = new {
+local const function getStepWithTrigger(resource: String, _trigger: Boolean): GetStep = new {
   get = resource
   trigger = _trigger
 }
 
-local function putPRTestStatus(
+local const function putPRTestStatus(
   resourceName: String,
   testName: String,
   status: String,
@@ -145,4 +92,83 @@ local class TestConcourseRunnerTask extends Pipeline.TaskStep {
       }
     }
   }
+}
+
+local class ConcourseBuildJob extends Pipeline.Job {
+  hidden jobName: String
+  hidden isPr: Boolean = false
+
+  name = jobName
+  plan {
+    new InParallelStep {
+      in_parallel = new Listing<Step> {
+        when (isPr) {
+          getStepWithTrigger("concourse-runner-pr", true)
+        } else {
+          getStepWithTrigger("concourse-runner-src", true)
+        }
+        getStep("pay-ci")
+      }
+    }
+    when (isPr) {
+      putPRTestStatus("concourse-runner-pr", "concourse-runner-tests", "pending")
+    }
+    shared_resources.generateDockerCredsConfigStep
+    new TaskStep {
+      task = "build"
+      privileged = true
+      params = new {
+        when (isPr) {
+          ["CONTEXT"] = "concourse-runner-pr/ci/docker/concourse-runner"
+        } else {
+          ["CONTEXT"] = "concourse-runner-src/ci/docker/concourse-runner"
+        }
+        ["DOCKER_CONFIG"] = "docker_creds"
+        ["UNPACK_ROOTFS"] = "true"
+      }
+      config {
+        platform = "linux"
+        image_resource = new {
+          type = "registry-image"
+          source = new {
+            ["repository"] = "concourse/oci-build-task"
+          }
+        }
+        inputs {
+          new {
+            when (isPr) {
+              name = "concourse-runner-pr"
+            } else {
+              name = "concourse-runner-src"
+            }
+          }
+        }
+        outputs {
+          new {
+            name = "image"
+          }
+        }
+        run {
+          path = "build"
+        }
+      }
+    }
+    new TestConcourseRunnerTask {
+      image = "image"
+    }
+    when (isPr) {
+      putPRTestStatus("concourse-runner-pr", "concourse-runner-tests", "success")
+    } else {
+      new PutStep {
+        put = "concourse-runner"
+        params = new {
+          ["image"] = "image/image.tar"
+        }
+      }
+    }
+  }
+  on_failure =
+    if (isPr) putPRTestStatus("concourse-runner-pr", "concourse-runner-tests", "failure") else null
+  on_error =
+    if (isPr) putPRTestStatus("concourse-runner-pr", "concourse-runner-tests", "failure") else null
 }
