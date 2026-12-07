@@ -24,13 +24,6 @@ resources = new {
     }
   }
   new PayResources.PayGitHubResource {
-    name = "adminusers-master"
-    repoName = "pay-adminusers"
-    source {
-      branch = "master"
-    }
-  }
-  new PayResources.PayGitHubResource {
     name = "concourse-runner-src"
     repoName = "pay-ci"
     source {
@@ -49,7 +42,6 @@ resources = new {
 
 jobs = new {
   pipeline_self_update.PayPipelineSelfUpdateJob("pay-deploy/concourse-runner.pkl")
-  buildAndPushConcourseJob("", "adminusers-master", true)
 
   new {
     name = "concourse-runner-pr"
@@ -58,7 +50,6 @@ jobs = new {
         in_parallel = new Listing<Step> {
           getStepWithTrigger("concourse-runner-pr", true)
           getStep("pay-ci")
-          getStepWithDepth("adminusers-master", 1)
         }
       }
       putPRTestStatus("concourse-runner-pr", "concourse-runner-tests", "pending")
@@ -106,7 +97,6 @@ jobs = new {
           new TestConcourseRunnerTask {
             image = "concourse-runner-image"
             task = "test-concourse-runner"
-            repo = "adminusers-master"
           }
         }
       }
@@ -126,13 +116,6 @@ local function getStepWithTrigger(resource: String, _trigger: Boolean): GetStep 
   trigger = _trigger
 }
 
-local function getStepWithDepth(resource: String, depth: Int): GetStep = new {
-  get = resource
-  params = new {
-    ["depth"] = depth
-  }
-}
-
 local function putPRTestStatus(
   resourceName: String,
   testName: String,
@@ -148,90 +131,17 @@ local function putPRTestStatus(
 
 local class TestConcourseRunnerTask extends Pipeline.TaskStep {
   task = "test-concourse-runner"
-  privileged = true
-  hidden repo: String
   config {
     platform = "linux"
     inputs {
       new {
         name = "pay-ci"
       }
-      new {
-        name = "app-repo"
-      }
     }
     run {
       path = "/bin/bash"
       args {
         "pay-ci/ci/scripts/test-concourse-runner.sh"
-      }
-    }
-  }
-  input_mapping = new {
-    ["app-repo"] = repo
-  }
-}
-
-local function buildAndPushConcourseJob(
-  javaVersionSuffix: String,
-  sampleRepo: String,
-  runTests: Boolean,
-): Pipeline.Job = new {
-  local baseName = "concourse-runner\(javaVersionSuffix)"
-
-  name = "build-and-push-\(baseName)"
-  plan {
-    new InParallelStep {
-      in_parallel = new Listing<Step> {
-        getStepWithTrigger("\(baseName)-src", true)
-        getStep("pay-ci")
-        when (runTests) {
-          getStepWithDepth(sampleRepo, 1)
-        }
-      }
-    }
-    shared_resources.generateDockerCredsConfigStep
-    new TaskStep {
-      task = "build"
-      privileged = true
-      params = new {
-        ["CONTEXT"] = "\(baseName)-src/ci/docker/\(baseName)"
-        ["DOCKER_CONFIG"] = "docker_creds"
-        ["UNPACK_ROOTFS"] = "true"
-      }
-      config {
-        platform = "linux"
-        image_resource = new {
-          type = "registry-image"
-          source = new {
-            ["repository"] = "concourse/oci-build-task"
-          }
-        }
-        inputs {
-          new {
-            name = "\(baseName)-src"
-          }
-        }
-        outputs {
-          new {
-            name = "image"
-          }
-        }
-        run {
-          path = "build"
-        }
-      }
-    }
-    when (runTests) {
-      new TestConcourseRunnerTask {
-        image = "image"
-        repo = sampleRepo
-      }
-    }
-    new PutStep {
-      put = baseName
-      params = new {
-        ["image"] = "image/image.tar"
       }
     }
   }
