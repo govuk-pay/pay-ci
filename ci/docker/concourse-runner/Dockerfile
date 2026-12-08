@@ -1,4 +1,4 @@
-FROM alpine:3.23
+FROM docker:29.2.1-dind-alpine3.23
 
 ARG FLY_CLI_SHA256SUM=06f9866018fd84f3eb99efaeca46c5800ce0d39eadcb33a4315d23afabacb5b8
 ARG PKL_VERSION=0.31.1
