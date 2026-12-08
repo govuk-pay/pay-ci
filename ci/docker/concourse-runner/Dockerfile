@@ -1,4 +1,4 @@
-FROM docker:29.2.1-dind-alpine3.23
+FROM alpine:3.23
 
 ARG FLY_CLI_SHA256SUM=06f9866018fd84f3eb99efaeca46c5800ce0d39eadcb33a4315d23afabacb5b8
 ARG PKL_VERSION=0.31.1
@@ -8,22 +8,15 @@ RUN apk add --no-cache \
   aws-cli \
   bash \
   curl \
-  docker-compose \
   dpkg \
-  netcat-openbsd \
   gcompat \
   git \
   python3 \
   py3-yaml \
   ca-certificates \
   jq \
-  openjdk25 \
   npm \
-  maven \
-  tini \
-  # dockerd dependencies
-  iptables \
-  util-linux
+  tini
 
 RUN apk add --virtual build-dependencies build-base
 
@@ -60,9 +53,5 @@ RUN wget "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubunt
     && rm session-manager-plugin.deb
 RUN ln -s /session-manager-plugin/usr/local/sessionmanagerplugin/bin/session-manager-plugin /usr/local/bin/
 RUN chmod +x /usr/local/bin/session-manager-plugin
-
-COPY ./docker-helpers.sh /
-COPY ./docker-wrapper /usr/local/bin/
-ENTRYPOINT [ "docker-wrapper" ]
 
 CMD ["ash"]
