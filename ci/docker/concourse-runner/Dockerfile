@@ -7,16 +7,17 @@ ARG PKL_CLI_SHA256SUM=422a366ef8032a52bae092231aaa1227fd4b47b9dbad29a8fd7d805a49
 RUN apk add --no-cache \
   aws-cli \
   bash \
+  ca-certificates \
   curl \
   dpkg \
   gcompat \
   git \
   python3 \
   py3-yaml \
-  ca-certificates \
   jq \
   npm \
-  tini
+  tini \
+  util-linux
 
 RUN apk add --virtual build-dependencies build-base
 
